@@ -7,11 +7,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { I18nService } from 'nestjs-i18n';
 import { QueryFailedError } from 'typeorm';
-import { AttachmentsService } from '../attachments/attachments.service.js';
-import { FollowsService } from '../users/follows.service.js';
 import { UsersService } from '../users/users.service.js';
 import { Article } from './article.entity.js';
 import { ArticlesService } from './articles.service.js';
+import { AuthorsService } from './authors.service.js';
+import { CommentCountsService } from './comment-counts.service.js';
 import { FavoritesService } from './favorites.service.js';
 
 describe('ArticlesService', () => {
@@ -26,7 +26,13 @@ describe('ArticlesService', () => {
     createdAt: now,
     updatedAt: now,
   } as Article;
-  const author = { id: 'author', name: 'Writer', bio: 'Bio' };
+  const author = {
+    id: 'author',
+    name: 'Writer',
+    bio: 'Bio',
+    avatarUrl: null,
+    following: false,
+  };
 
   const queryBuilderMock = {
     innerJoin: vi.fn().mockReturnThis(),
@@ -46,36 +52,37 @@ describe('ArticlesService', () => {
     update: vi.fn(),
     delete: vi.fn(),
   };
-  const usersServiceMock = {
-    getActiveUser: vi.fn(),
-    findActiveByIds: vi.fn(),
-  };
+  const usersServiceMock = { getActiveUser: vi.fn() };
   const favoritesServiceMock = {
     favorite: vi.fn(),
     unfavorite: vi.fn(),
     countByArticleIds: vi.fn(),
     findFavoritedIds: vi.fn(),
   };
-  const followsServiceMock = { findFollowingIds: vi.fn() };
-  const attachmentsServiceMock = { findUrls: vi.fn() };
+  const authorsServiceMock = { buildAuthors: vi.fn() };
+  const commentCountsServiceMock = { countByArticleIds: vi.fn() };
   let service: ArticlesService;
 
   beforeEach(async () => {
     vi.clearAllMocks();
     usersServiceMock.getActiveUser.mockResolvedValue({ id: 'viewer' });
-    usersServiceMock.findActiveByIds.mockResolvedValue([author]);
     favoritesServiceMock.countByArticleIds.mockResolvedValue(new Map());
     favoritesServiceMock.findFavoritedIds.mockResolvedValue(new Set());
-    followsServiceMock.findFollowingIds.mockResolvedValue(new Set());
-    attachmentsServiceMock.findUrls.mockResolvedValue(new Map());
+    commentCountsServiceMock.countByArticleIds.mockResolvedValue(new Map());
+    authorsServiceMock.buildAuthors.mockResolvedValue(
+      new Map([['author', author]]),
+    );
     const moduleRef: TestingModule = await Test.createTestingModule({
       providers: [
         ArticlesService,
         { provide: getRepositoryToken(Article), useValue: repositoryMock },
         { provide: UsersService, useValue: usersServiceMock },
         { provide: FavoritesService, useValue: favoritesServiceMock },
-        { provide: FollowsService, useValue: followsServiceMock },
-        { provide: AttachmentsService, useValue: attachmentsServiceMock },
+        { provide: AuthorsService, useValue: authorsServiceMock },
+        {
+          provide: CommentCountsService,
+          useValue: commentCountsServiceMock,
+        },
         { provide: I18nService, useValue: { t: vi.fn((key: string) => key) } },
       ],
     }).compile();
@@ -124,6 +131,7 @@ describe('ArticlesService', () => {
         slug: article.slug,
         favorited: false,
         favoritesCount: 0,
+        commentsCount: 0,
         author: { id: 'author', name: 'Writer', following: false },
       });
     });
@@ -174,11 +182,16 @@ describe('ArticlesService', () => {
         new Map([['a1', 2]]),
       );
       favoritesServiceMock.findFavoritedIds.mockResolvedValue(new Set(['a1']));
-      followsServiceMock.findFollowingIds.mockResolvedValue(
-        new Set(['author']),
+      commentCountsServiceMock.countByArticleIds.mockResolvedValue(
+        new Map([['a1', 4]]),
       );
-      attachmentsServiceMock.findUrls.mockResolvedValue(
-        new Map([['author', '/attachments/x']]),
+      authorsServiceMock.buildAuthors.mockResolvedValue(
+        new Map([
+          [
+            'author',
+            { ...author, following: true, avatarUrl: '/attachments/x' },
+          ],
+        ]),
       );
 
       const result = await service.list('viewer', {}, { limit: 5, offset: 10 });
@@ -199,6 +212,7 @@ describe('ArticlesService', () => {
       expect(result.articles[0]).toMatchObject({
         favorited: true,
         favoritesCount: 2,
+        commentsCount: 4,
         author: {
           following: true,
           avatarUrl: '/attachments/x',
@@ -217,7 +231,18 @@ describe('ArticlesService', () => {
         'a1',
         'a2',
       ]);
-      expect(usersServiceMock.findActiveByIds).toHaveBeenCalledWith(['author']);
+      expect(commentCountsServiceMock.countByArticleIds).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(commentCountsServiceMock.countByArticleIds).toHaveBeenCalledWith([
+        'a1',
+        'a2',
+      ]);
+      expect(authorsServiceMock.buildAuthors).toHaveBeenCalledTimes(1);
+      expect(authorsServiceMock.buildAuthors).toHaveBeenCalledWith('viewer', [
+        'author',
+        'author',
+      ]);
     });
 
     it('applies the author and favoritedBy filters', async () => {
@@ -240,7 +265,7 @@ describe('ArticlesService', () => {
     });
 
     it('drops articles whose author is no longer active', async () => {
-      usersServiceMock.findActiveByIds.mockResolvedValue([]);
+      authorsServiceMock.buildAuthors.mockResolvedValue(new Map());
 
       const result = await service.list('viewer', {}, { limit: 20, offset: 0 });
 

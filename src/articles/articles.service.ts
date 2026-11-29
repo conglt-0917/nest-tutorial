@@ -6,19 +6,15 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { I18nService } from 'nestjs-i18n';
 import { Repository, SelectQueryBuilder } from 'typeorm';
-import {
-  ATTACHABLE_TYPE,
-  ATTACHMENT_KIND,
-} from '../attachments/attachments.constants.js';
-import { AttachmentsService } from '../attachments/attachments.service.js';
 import { isUniqueViolation } from '../common/utils/database-error.util.js';
 import { buildSlug } from '../common/utils/slug.util.js';
 import { Follow } from '../users/follow.entity.js';
-import { FollowsService } from '../users/follows.service.js';
 import { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import { SLUG_RETRY_ATTEMPTS } from './articles.constants.js';
 import { Article } from './article.entity.js';
+import { AuthorsService } from './authors.service.js';
+import { CommentCountsService } from './comment-counts.service.js';
 import {
   ArticleDto,
   ArticlesListDto,
@@ -40,8 +36,8 @@ export class ArticlesService {
     private readonly articlesRepository: Repository<Article>,
     private readonly usersService: UsersService,
     private readonly favoritesService: FavoritesService,
-    private readonly followsService: FollowsService,
-    private readonly attachmentsService: AttachmentsService,
+    private readonly authorsService: AuthorsService,
+    private readonly commentCountsService: CommentCountsService,
     private readonly i18n: I18nService,
   ) {}
 
@@ -165,7 +161,7 @@ export class ArticlesService {
       .where('author.active = :active', { active: true });
   }
 
-  private async getBySlug(slug: string): Promise<Article> {
+  async getBySlug(slug: string): Promise<Article> {
     const article = await this.activeAuthorQuery()
       .andWhere('article.slug = :slug', { slug })
       .getOne();
@@ -216,23 +212,18 @@ export class ArticlesService {
     articles: Article[],
   ): Promise<ArticleDto[]> {
     const articleIds = articles.map((article) => article.id);
-    const authorIds = [...new Set(articles.map((article) => article.authorId))];
-    const [authors, counts, favoritedIds, followingIds, avatarUrls] =
-      await Promise.all([
-        this.usersService.findActiveByIds(authorIds),
-        this.favoritesService.countByArticleIds(articleIds),
-        this.favoritesService.findFavoritedIds(viewerId, articleIds),
-        this.followsService.findFollowingIds(viewerId, authorIds),
-        this.attachmentsService.findUrls(
-          ATTACHABLE_TYPE.USER,
-          authorIds,
-          ATTACHMENT_KIND.AVATAR,
-        ),
-      ]);
-    const authorsById = new Map(authors.map((author) => [author.id, author]));
+    const [authors, counts, favoritedIds, commentCounts] = await Promise.all([
+      this.authorsService.buildAuthors(
+        viewerId,
+        articles.map((article) => article.authorId),
+      ),
+      this.favoritesService.countByArticleIds(articleIds),
+      this.favoritesService.findFavoritedIds(viewerId, articleIds),
+      this.commentCountsService.countByArticleIds(articleIds),
+    ]);
 
     return articles.flatMap((article) => {
-      const author = authorsById.get(article.authorId);
+      const author = authors.get(article.authorId);
       if (!author) return [];
       return Object.assign(new ArticleDto(), {
         slug: article.slug,
@@ -241,15 +232,10 @@ export class ArticlesService {
         body: article.body,
         favorited: favoritedIds.has(article.id),
         favoritesCount: counts.get(article.id) ?? 0,
+        commentsCount: commentCounts.get(article.id) ?? 0,
         createdAt: article.createdAt,
         updatedAt: article.updatedAt,
-        author: {
-          id: author.id,
-          name: author.name,
-          bio: author.bio,
-          avatarUrl: avatarUrls.get(author.id) ?? null,
-          following: followingIds.has(author.id),
-        },
+        author,
       });
     });
   }
