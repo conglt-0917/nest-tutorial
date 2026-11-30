@@ -83,9 +83,42 @@ describe('CommentsService', () => {
     usersServiceMock.getActiveUser.mockRejectedValue(error);
 
     await expect(call()).rejects.toBe(error);
-    expect(articlesServiceMock.getBySlug).not.toHaveBeenCalled();
     expect(repositoryMock.save).not.toHaveBeenCalled();
     expect(repositoryMock.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['create', () => service.create('viewer', 'missing', 'Nice')],
+    ['list', () => service.list('viewer', 'missing', { limit: 20, offset: 0 })],
+    ['remove', () => service.remove('viewer', 'missing', 'c1')],
+  ])(
+    '%s prefers 401 over 404 when the viewer is inactive and the article unknown',
+    async (_name, call) => {
+      const unauthorized = new UnauthorizedException('auth.UNAUTHORIZED');
+      usersServiceMock.getActiveUser.mockRejectedValue(unauthorized);
+      articlesServiceMock.getBySlug.mockRejectedValue(
+        new NotFoundException('articles.ARTICLE_NOT_FOUND'),
+      );
+
+      await expect(call()).rejects.toBe(unauthorized);
+    },
+  );
+
+  it('looks up the viewer and the article in parallel', async () => {
+    let resolveViewer: (value: unknown) => void = () => undefined;
+    usersServiceMock.getActiveUser.mockReturnValue(
+      new Promise((resolve) => {
+        resolveViewer = resolve;
+      }),
+    );
+    queryBuilderMock.getManyAndCount.mockResolvedValue([[], 0]);
+
+    const pending = service.list('viewer', 's', { limit: 20, offset: 0 });
+    await Promise.resolve();
+
+    expect(articlesServiceMock.getBySlug).toHaveBeenCalledWith('s');
+    resolveViewer({ id: 'viewer' });
+    await expect(pending).resolves.toMatchObject({ commentsCount: 0 });
   });
 
   it.each([

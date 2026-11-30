@@ -8,6 +8,7 @@ import { I18nService } from 'nestjs-i18n';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
+import { Article } from './article.entity.js';
 import { ArticlesService } from './articles.service.js';
 import { AuthorsService } from './authors.service.js';
 import { Comment } from './comment.entity.js';
@@ -30,8 +31,7 @@ export class CommentsService {
     slug: string,
     body: string,
   ): Promise<CommentDto> {
-    await this.usersService.getActiveUser(viewerId);
-    const article = await this.articlesService.getBySlug(slug);
+    const article = await this.getArticleForActiveViewer(viewerId, slug);
     const comment = await this.commentsRepository.save(
       this.commentsRepository.create({
         body,
@@ -49,8 +49,7 @@ export class CommentsService {
     slug: string,
     pagination: Pagination,
   ): Promise<CommentsListDto> {
-    await this.usersService.getActiveUser(viewerId);
-    const article = await this.articlesService.getBySlug(slug);
+    const article = await this.getArticleForActiveViewer(viewerId, slug);
     const [comments, commentsCount] = await this.activeAuthorQuery()
       .andWhere('comment.articleId = :articleId', { articleId: article.id })
       .orderBy('comment.createdAt', 'DESC')
@@ -69,8 +68,7 @@ export class CommentsService {
     slug: string,
     commentId: string,
   ): Promise<void> {
-    await this.usersService.getActiveUser(viewerId);
-    const article = await this.articlesService.getBySlug(slug);
+    const article = await this.getArticleForActiveViewer(viewerId, slug);
     const comment = await this.activeAuthorQuery()
       .andWhere('comment.id = :commentId', { commentId })
       .andWhere('comment.articleId = :articleId', { articleId: article.id })
@@ -80,6 +78,19 @@ export class CommentsService {
       throw new ForbiddenException(this.i18n.t('articles.NOT_COMMENT_AUTHOR'));
     }
     await this.commentsRepository.delete({ id: comment.id });
+  }
+
+  private async getArticleForActiveViewer(
+    viewerId: string,
+    slug: string,
+  ): Promise<Article> {
+    const [viewer, article] = await Promise.allSettled([
+      this.usersService.getActiveUser(viewerId),
+      this.articlesService.getBySlug(slug),
+    ]);
+    if (viewer.status === 'rejected') throw viewer.reason;
+    if (article.status === 'rejected') throw article.reason;
+    return article.value;
   }
 
   private activeAuthorQuery(): SelectQueryBuilder<Comment> {
