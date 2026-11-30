@@ -36,6 +36,9 @@ export class ArticleDto {
   @ApiProperty()
   favoritesCount: number;
 
+  @ApiProperty({ description: 'Comments by active users' })
+  commentsCount: number;
+
   @ApiProperty()
   createdAt: Date;
 
@@ -54,6 +57,7 @@ export class ArticleSummaryDto extends OmitType(ArticleDto, ['body'] as const) {
       description: article.description,
       favorited: article.favorited,
       favoritesCount: article.favoritesCount,
+      commentsCount: article.commentsCount,
       createdAt: article.createdAt,
       updatedAt: article.updatedAt,
       author: article.author,

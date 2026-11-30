@@ -1,4 +1,6 @@
 {
   "ARTICLE_NOT_FOUND": "Không tìm thấy bài viết",
-  "NOT_ARTICLE_AUTHOR": "Chỉ tác giả mới có thể chỉnh sửa bài viết này"
+  "NOT_ARTICLE_AUTHOR": "Chỉ tác giả mới có thể chỉnh sửa bài viết này",
+  "COMMENT_NOT_FOUND": "Không tìm thấy bình luận",
+  "NOT_COMMENT_AUTHOR": "Chỉ tác giả mới có thể xoá bình luận này"
 }
