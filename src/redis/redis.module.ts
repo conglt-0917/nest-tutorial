@@ -7,8 +7,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Redis } from 'ioredis';
 import {
+  DEFAULT_REDIS_DB,
   DEFAULT_REDIS_HOST,
   DEFAULT_REDIS_PORT,
+  REDIS_DB_KEY,
   REDIS_HOST_KEY,
   REDIS_PASSWORD_KEY,
   REDIS_PORT_KEY,
@@ -28,6 +30,9 @@ import { REDIS_CLIENT } from './redis.constants.js';
             configService.get<string>(REDIS_PORT_KEY) ?? DEFAULT_REDIS_PORT,
           ),
           password: configService.get<string>(REDIS_PASSWORD_KEY) || undefined,
+          db: Number(
+            configService.get<string>(REDIS_DB_KEY) ?? DEFAULT_REDIS_DB,
+          ),
         }),
     },
   ],
