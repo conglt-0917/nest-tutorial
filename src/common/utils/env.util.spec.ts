@@ -1,9 +1,9 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadEnvFiles } from './env.util.js';
+import { loadEnvFiles, readEnvFiles } from './env.util.js';
 
-describe('loadEnvFiles', () => {
+describe('env files', () => {
   let dir: string;
   const keys = ['ENV_UTIL_A', 'ENV_UTIL_B', 'ENV_UTIL_C'];
 
@@ -32,5 +32,17 @@ describe('loadEnvFiles', () => {
     expect(process.env.ENV_UTIL_A).toBe('first');
     expect(process.env.ENV_UTIL_B).toBe('second');
     expect(process.env.ENV_UTIL_C).toBe('process');
+  });
+
+  it('reads values without changing process.env', () => {
+    const first = join(dir, '.env.first');
+    const second = join(dir, '.env.second');
+    writeFileSync(first, 'ENV_UTIL_A=first\n');
+    writeFileSync(second, 'ENV_UTIL_A=second\nENV_UTIL_B=second\n');
+
+    const values = readEnvFiles([join(dir, '.env.missing'), first, second]);
+
+    expect(values).toEqual({ ENV_UTIL_A: 'first', ENV_UTIL_B: 'second' });
+    expect(process.env.ENV_UTIL_A).toBeUndefined();
   });
 });
