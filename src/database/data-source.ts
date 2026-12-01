@@ -1,10 +1,10 @@
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { loadEnvFiles } from '../common/utils/env.util.js';
-import { ENV_FILE_PATHS } from '../config/app.config.js';
+import { envFilePathsFor, loadEnvFiles } from '../common/utils/env.util.js';
+import { NODE_ENV_KEY } from '../config/app.config.js';
 import { buildDatabaseOptions } from './database.options.js';
 
-loadEnvFiles(ENV_FILE_PATHS);
+loadEnvFiles(envFilePathsFor(process.env[NODE_ENV_KEY]));
 
 export default new DataSource({
   ...buildDatabaseOptions((key) => process.env[key]),

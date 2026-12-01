@@ -2,10 +2,13 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DataSource, type MigrationInterface } from 'typeorm';
-import { loadEnvFiles } from '../../src/common/utils/env.util.js';
-import { ENV_FILE_PATHS } from '../../src/config/app.config.js';
 import { buildDatabaseOptions } from '../../src/database/database.options.js';
-import { assertTestDatabase, E2E_ENV } from './e2e-env.js';
+import {
+  assertTestDatabase,
+  assertTestEnvFile,
+  assertTestRedisDb,
+  E2E_ENV,
+} from './e2e-env.js';
 
 const MAINTENANCE_DATABASE = 'postgres';
 const MIGRATIONS_DIR = join(
@@ -65,9 +68,10 @@ async function migrate(): Promise<void> {
 }
 
 export default async function setup(): Promise<void> {
+  assertTestEnvFile();
   Object.assign(process.env, E2E_ENV);
-  loadEnvFiles(ENV_FILE_PATHS);
   assertTestDatabase(process.env.DB_NAME);
+  assertTestRedisDb(process.env.REDIS_DB);
   await ensureDatabase(process.env.DB_NAME);
   await migrate();
 }

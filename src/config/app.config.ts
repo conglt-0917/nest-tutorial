@@ -3,10 +3,12 @@ export const ENV_FILE_PATHS = [
   '.env.development',
   '.env',
 ];
+export const TEST_ENV_FILE_PATHS = ['.env.test.local', '.env.test'];
 
 export const NODE_ENV_KEY = 'NODE_ENV';
 export const PORT_KEY = 'PORT';
 export const PRODUCTION = 'production';
+export const TEST = 'test';
 export const DEFAULT_PORT = 3000;
 
 // Database (PostgreSQL)

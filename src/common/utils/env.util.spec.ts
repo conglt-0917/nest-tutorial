@@ -1,7 +1,11 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { loadEnvFiles, readEnvFiles } from './env.util.js';
+import {
+  ENV_FILE_PATHS,
+  TEST_ENV_FILE_PATHS,
+} from '../../config/app.config.js';
+import { envFilePathsFor, loadEnvFiles, readEnvFiles } from './env.util.js';
 
 describe('env files', () => {
   let dir: string;
@@ -44,5 +48,14 @@ describe('env files', () => {
 
     expect(values).toEqual({ ENV_UTIL_A: 'first', ENV_UTIL_B: 'second' });
     expect(process.env.ENV_UTIL_A).toBeUndefined();
+  });
+
+  it.each([
+    ['test', TEST_ENV_FILE_PATHS],
+    ['development', ENV_FILE_PATHS],
+    ['production', ENV_FILE_PATHS],
+    [undefined, ENV_FILE_PATHS],
+  ])('picks the env files for NODE_ENV=%s', (nodeEnv, expected) => {
+    expect(envFilePathsFor(nodeEnv)).toBe(expected);
   });
 });

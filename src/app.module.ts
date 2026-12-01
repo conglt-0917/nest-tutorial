@@ -14,11 +14,8 @@ import {
   QueryResolver,
 } from 'nestjs-i18n';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import {
-  ENV_FILE_PATHS,
-  NODE_ENV_KEY,
-  PRODUCTION,
-} from './config/app.config.js';
+import { NODE_ENV_KEY, PRODUCTION } from './config/app.config.js';
+import { envFilePathsFor } from './common/utils/env.util.js';
 import { buildDatabaseOptions } from './database/database.options.js';
 import { RedisModule } from './redis/redis.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -30,7 +27,7 @@ import { ArticlesModule } from './articles/articles.module.js';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: ENV_FILE_PATHS,
+      envFilePath: envFilePathsFor(process.env[NODE_ENV_KEY]),
     }),
     I18nModule.forRootAsync({
       imports: [ConfigModule],

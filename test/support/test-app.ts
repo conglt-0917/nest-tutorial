@@ -5,7 +5,7 @@ import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../../src/app.module.js';
 import { REDIS_CLIENT } from '../../src/redis/redis.constants.js';
-import { assertTestDatabase, E2E_ENV } from './e2e-env.js';
+import { assertTestDatabase, assertTestRedisDb } from './e2e-env.js';
 
 export interface TestContext {
   app: INestApplication<App>;
@@ -33,10 +33,7 @@ export async function truncateAll(dataSource: DataSource): Promise<void> {
 }
 
 export async function flushRedis(redis: Redis): Promise<void> {
-  const db = redis.options.db ?? 0;
-  if (db === 0 || db !== Number(E2E_ENV.REDIS_DB)) {
-    throw new Error(`Refusing to flush Redis database ${db}`);
-  }
+  assertTestRedisDb(redis.options.db);
   await redis.flushdb();
 }
 
