@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import {
+  REDIS_DB_KEY,
   REDIS_HOST_KEY,
   REDIS_PASSWORD_KEY,
   REDIS_PORT_KEY,
@@ -35,12 +36,14 @@ describe('RedisModule', () => {
       [REDIS_HOST_KEY]: 'cache.internal',
       [REDIS_PORT_KEY]: '6380',
       [REDIS_PASSWORD_KEY]: 'pw',
+      [REDIS_DB_KEY]: '2',
     });
 
     expect(moduleRef.get(REDIS_CLIENT).options).toEqual({
       host: 'cache.internal',
       port: 6380,
       password: 'pw',
+      db: 2,
     });
   });
 
@@ -51,6 +54,7 @@ describe('RedisModule', () => {
       host: 'localhost',
       port: 6379,
       password: undefined,
+      db: 0,
     });
   });
 

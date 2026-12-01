@@ -24,8 +24,10 @@ export const REDIS_HOST_KEY = 'REDIS_HOST';
 export const REDIS_PORT_KEY = 'REDIS_PORT';
 // sunlint-disable-next-line C041 -- this is the env variable name, not a secret value
 export const REDIS_PASSWORD_KEY = 'REDIS_PASSWORD';
+export const REDIS_DB_KEY = 'REDIS_DB';
 export const DEFAULT_REDIS_HOST = 'localhost';
 export const DEFAULT_REDIS_PORT = 6379;
+export const DEFAULT_REDIS_DB = 0;
 
 // JWT (expiry values are in seconds)
 // sunlint-disable-next-line C041 -- this is the env variable name, not a secret value
@@ -43,6 +45,6 @@ export const AUTH_THROTTLE_LIMIT_KEY = 'AUTH_THROTTLE_LIMIT';
 export const DEFAULT_AUTH_THROTTLE_TTL = 60; // seconds
 export const DEFAULT_AUTH_THROTTLE_LIMIT = 10; // requests per window
 
-// Uploaded files 
+// Uploaded files
 export const UPLOAD_DIR_KEY = 'UPLOAD_DIR';
 export const DEFAULT_UPLOAD_DIR = 'uploads';
